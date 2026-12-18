@@ -1,0 +1,9 @@
+{
+  "name": "DevDock Plugins 插件市场",
+  "description": "DevDock 的插件市场源码与模板仓库，包含插件 API 文档和三个示例插件。",
+  "cover": "/images/demos/devdock-plugins.svg",
+  "type": "github",
+  "url": "https://github.com/yourname/devdock-plugins",
+  "tags": ["开源", "插件"],
+  "order": 5
+}

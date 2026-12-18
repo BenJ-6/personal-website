@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Color Lab · 渐变调色板生成器</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #05070f; color: #e2e8f0; font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace; }
+  body { display: flex; flex-direction: column; padding: 20px; gap: 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 15px; letter-spacing: .12em; color: #22d3ee; }
+  .hint { font-size: 11px; color: #64748b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; flex: 1; }
+  .swatch { position: relative; min-height: 150px; border-radius: 16px; border: 1px solid rgba(255,255,255,.12); padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease; }
+  .swatch:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  .swatch span { font-size: 11px; padding: 4px 8px; border-radius: 999px; background: rgba(5,7,15,.6); backdrop-filter: blur(6px); align-self: flex-start; letter-spacing: .06em; }
+  .swatch small { position: absolute; right: 12px; top: 12px; font-size: 10px; color: rgba(255,255,255,.75); }
+  button { font: inherit; font-size: 12px; padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(34,211,238,.45); background: rgba(34,211,238,.12); color: #67e8f9; cursor: pointer; transition: background .2s ease, box-shadow .2s ease; }
+  button:hover { background: rgba(34,211,238,.22); box-shadow: 0 0 18px rgba(34,211,238,.35); }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px); opacity: 0; padding: 8px 14px; border-radius: 999px; background: #0f172a; border: 1px solid rgba(255,255,255,.14); font-size: 11px; transition: all .25s ease; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>COLOR LAB</h1><div class="hint">点击色卡复制色值 · 空格 / 按钮生成新配色</div></div>
+  <button id="gen">生成新配色</button>
+</header>
+<div class="grid" id="grid"></div>
+<div class="toast" id="toast">已复制</div>
+<script>
+const grid = document.getElementById('grid');
+const toast = document.getElementById('toast');
+const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
+
+function generate() {
+  const base = Math.floor(Math.random() * 360);
+  const count = 5;
+  grid.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const h = (base + i * (28 + Math.random() * 22)) % 360;
+    const c1 = hsl(h, 82, 62), c2 = hsl((h + 48) % 360, 86, 52);
+    const card = document.createElement('div');
+    card.className = 'swatch';
+    card.style.background = `linear-gradient(135deg, ${c1}, ${c2})`;
+    card.innerHTML = `<small>0${i + 1}</small><span>${c1} → ${c2}</span>`;
+    card.addEventListener('click', async () => {
+      const text = `${c1}, ${c2}`;
+      try { await navigator.clipboard.writeText(text); } catch { /* clipboard may be blocked in iframe */ }
+      showToast('已复制：' + text);
+    });
+    grid.appendChild(card);
+  }
+}
+let timer;
+function showToast(msg) {
+  toast.textContent = msg; toast.classList.add('show');
+  clearTimeout(timer); timer = setTimeout(() => toast.classList.remove('show'), 1400);
+}
+document.getElementById('gen').addEventListener('click', generate);
+window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); generate(); } });
+generate();
+</script>
+</body>
+</html>

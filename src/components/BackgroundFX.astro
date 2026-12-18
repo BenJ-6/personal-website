@@ -1,0 +1,23 @@
+---
+const sparks = Array.from({ length: 18 }, (_, i) => {
+  const x = (i * 37 + 11) % 100;
+  const y = (i * 53 + 7) % 100;
+  const s = 2 + (i % 3);
+  const d = 7 + (i % 5) * 2.2;
+  const delay = (i % 7) * -1.6;
+  const c = i % 3 === 0 ? '#a855f7' : i % 3 === 1 ? '#22d3ee' : '#60a5fa';
+  return { x, y, s, d, delay, c };
+});
+---
+
+<div class="bg-fx" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  {sparks.map((p) => (
+    <span
+      class="spark"
+      style={`--x:${p.x}%;--y:${p.y}%;--s:${p.s}px;--d:${p.d}s;--delay:${p.delay}s;--c:${p.c}`}
+    ></span>
+  ))}
+</div>

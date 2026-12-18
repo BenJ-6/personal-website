@@ -1,0 +1,16 @@
+{
+  "name": "ClipForge",
+  "tagline": "剪贴板历史管理与批量重命名二合一的桌面效率工具",
+  "description": "ClipForge 常驻系统托盘，自动记录最近 500 条剪贴板文本与图片，支持全局快捷键呼出面板、按来源应用过滤，以及用正则规则批量重命名文件。所有数据只保存在本机 SQLite 中，不联网。",
+  "cover": "/images/projects/clipforge.svg",
+  "platform": "desktop",
+  "features": [
+    "剪贴板历史自动去重与全文搜索",
+    "全局快捷键呼出，键盘即可完成粘贴",
+    "正则批量重命名，支持实时预览",
+    "本地 SQLite 存储，完全离线运行"
+  ],
+  "techStack": ["Tauri", "Rust", "React", "SQLite"],
+  "github": "https://github.com/yourname/clipforge",
+  "order": 2
+}

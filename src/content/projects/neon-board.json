@@ -1,0 +1,16 @@
+{
+  "name": "NeonBoard",
+  "tagline": "把实时指标变成一眼能看懂的可视化看板",
+  "description": "NeonBoard 是一个面向个人开发者的轻量数据看板：接入任意 JSON 接口或 WebSocket 数据源，用拖拽方式拼出图表卡片，并支持本地持久化布局。默认提供暗色霓虹主题，适合挂在副屏上长期展示。",
+  "cover": "/images/projects/neon-board.svg",
+  "platform": "web-demo",
+  "features": [
+    "拖拽式网格布局，自由组合折线图、柱状图与数字卡片",
+    "支持轮询与 WebSocket 两种实时数据源",
+    "布局与数据源配置保存在浏览器本地，无需后端",
+    "内置 5 套暗色主题，可导出为静态 JSON"
+  ],
+  "techStack": ["Astro", "TypeScript", "D3.js", "WebSocket"],
+  "github": "https://github.com/yourname/neon-board",
+  "order": 1
+}

@@ -1,0 +1,22 @@
+---
+import { site } from '../config/site';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+    <p class="font-mono">© {year} {site.name} · Built with Astro · 无统计 · 无追踪</p>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono">
+      {site.socials.map((social) => (
+        <a
+          href={social.href}
+          target={social.href.startsWith('http') ? '_blank' : undefined}
+          rel="noopener noreferrer"
+          class="transition-colors hover:text-accent"
+        >
+          {social.label}
+        </a>
+      ))}
+    </div>
+  </div>
+</footer>

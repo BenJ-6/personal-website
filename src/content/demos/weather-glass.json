@@ -1,0 +1,9 @@
+{
+  "name": "Weather Glass 玻璃拟态天气卡片",
+  "description": "以毛玻璃卡片展示实时天气的纯前端小页面，支持按城市切换。",
+  "cover": "/images/demos/weather-glass.svg",
+  "type": "external",
+  "url": "https://example.com/demos/weather-glass",
+  "tags": ["玻璃拟态", "天气"],
+  "order": 3
+}

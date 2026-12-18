@@ -1,0 +1,112 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DemoEmbed from '../../components/DemoEmbed.astro';
+import {
+  demoPath,
+  demoTypeHint,
+  demoTypeMeta,
+  getSortedDemos,
+  type Demo,
+} from '../../lib/content';
+
+export async function getStaticPaths() {
+  const demos = await getSortedDemos();
+  return demos.map((demo, index) => ({
+    params: { slug: demo.id },
+    props: {
+      demo,
+      number: index + 1,
+      prev: demos[index - 1] ?? null,
+      next: demos[index + 1] ?? null,
+    },
+  }));
+}
+
+interface Props {
+  demo: Demo;
+  number: number;
+  prev: Demo | null;
+  next: Demo | null;
+}
+
+const { demo, number, prev, next } = Astro.props;
+const { name, description, type, url, tags } = demo.data;
+const meta = demoTypeMeta[type];
+const hint = demoTypeHint[type];
+const isExternal = /^https?:\/\//i.test(url);
+---
+
+<BaseLayout title={`${name} · Demo #${number}`} description={description}>
+  <article class="mx-auto max-w-5xl px-5 pb-6 pt-10 sm:pt-14">
+    <a href="/demos" class="inline-flex items-center gap-2 font-mono text-xs text-muted transition-colors hover:text-accent">
+      ← 返回 Demo 列表
+    </a>
+
+    <header class="mt-7">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge-accent">Demo #{String(number).padStart(2, '0')}</span>
+        <span class="chip">{meta.label}</span>
+      </div>
+      <h1 class="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
+      <p class="mt-3 max-w-2xl text-base leading-relaxed text-muted">{description}</p>
+      {tags.length > 0 && (
+        <div class="mt-4 flex flex-wrap gap-2">
+          {tags.map((tag) => <span class="chip">{tag}</span>)}
+        </div>
+      )}
+    </header>
+
+    <!-- 按 Demo 形态渲染 -->
+    <section class="mt-8" aria-label="Demo 演示区域">
+      <DemoEmbed demo={demo} />
+    </section>
+
+    <!-- 说明信息 -->
+    <section class="mt-10 grid gap-4 sm:grid-cols-3" aria-label="Demo 信息">
+      <div class="glass-card p-5">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-muted">形态</p>
+        <p class="mt-2 text-sm font-semibold text-accent">{meta.label}</p>
+        <p class="mt-2 text-xs leading-relaxed text-muted">{hint}</p>
+      </div>
+      <div class="glass-card p-5">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-muted">入口链接</p>
+        <a
+          href={url}
+          target={isExternal ? '_blank' : undefined}
+          rel={isExternal ? 'noopener noreferrer' : undefined}
+          class="mt-2 block break-all font-mono text-xs text-accent hover:underline"
+        >
+          {url}
+        </a>
+      </div>
+      <div class="glass-card p-5">
+        <p class="font-mono text-[11px] uppercase tracking-wider text-muted">技术标签</p>
+        {tags.length > 0 ? (
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            {tags.map((tag) => <span class="chip">{tag}</span>)}
+          </div>
+        ) : (
+          <p class="mt-2 text-xs text-muted">暂无标签</p>
+        )}
+      </div>
+    </section>
+
+    <!-- 上一个 / 下一个 Demo -->
+    <nav class="mt-12 grid gap-4 border-t border-line pt-6 sm:grid-cols-2" aria-label="Demo 导航">
+      {prev ? (
+        <a href={demoPath(prev.id)} class="glass-card group block p-4">
+          <span class="font-mono text-[11px] text-muted">← 上一个 Demo</span>
+          <span class="mt-1 block text-sm font-semibold transition-colors group-hover:text-accent">{prev.data.name}</span>
+        </a>
+      ) : (
+        <span class="hidden sm:block"></span>
+      )}
+      {next && (
+        <a href={demoPath(next.id)} class="glass-card group block p-4 sm:text-right">
+          <span class="font-mono text-[11px] text-muted">下一个 Demo →</span>
+          <span class="mt-1 block text-sm font-semibold transition-colors group-hover:text-accent">{next.data.name}</span>
+        </a>
+      )}
+    </nav>
+  </article>
+</BaseLayout>

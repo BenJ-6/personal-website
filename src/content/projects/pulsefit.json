@@ -1,0 +1,16 @@
+{
+  "name": "PulseFit",
+  "tagline": "不制造焦虑的习惯打卡与运动记录 App",
+  "description": "PulseFit 用最少的操作记录每天的运动与习惯：打开即打卡，长按补录，周报以热力图呈现。没有社交排行榜和推送轰炸，数据可导出为 CSV 或加密备份文件。",
+  "cover": "/images/projects/pulsefit.svg",
+  "platform": "mobile",
+  "features": [
+    "一键打卡与长按补录，离线可用",
+    "年度热力图与周度趋势回顾",
+    "支持 CSV 导出与端到端加密备份",
+    "深色模式与桌面小组件"
+  ],
+  "techStack": ["Flutter", "Dart", "Riverpod", "SQLite"],
+  "github": "https://github.com/yourname/pulsefit",
+  "order": 3
+}

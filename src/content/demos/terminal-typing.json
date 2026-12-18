@@ -1,0 +1,9 @@
+{
+  "name": "Terminal Typing 终端打字动画",
+  "description": "一段循环播放的终端波浪线录屏，用来演示 GIF / 视频类 Demo 的展示方式。",
+  "cover": "/images/demos/terminal-typing.svg",
+  "type": "media",
+  "url": "/media/terminal-typing.gif",
+  "tags": ["GIF", "动效"],
+  "order": 4
+}

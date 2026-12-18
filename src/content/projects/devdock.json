@@ -1,0 +1,16 @@
+{
+  "name": "DevDock",
+  "tagline": "装进浏览器标签页的开发者工具箱",
+  "description": "DevDock 把常用的编码转换、时间戳、正则测试、JSON 格式化等小工具收进同一个离线页面，核心算法用 WebAssembly 实现，所有输入只在本地处理，适合在受限网络环境中使用。",
+  "cover": "/images/projects/devdock.svg",
+  "platform": "web-demo",
+  "features": [
+    "20+ 常用编解码与格式化工具",
+    "命令面板快速切换，支持键盘操作",
+    "PWA 离线安装，数据不离开浏览器",
+    "插件式架构，可自行注册新工具"
+  ],
+  "techStack": ["Vue 3", "Vite", "TypeScript", "WebAssembly"],
+  "github": "https://github.com/yourname/devdock",
+  "order": 4
+}

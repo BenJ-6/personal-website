@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Particle Field · 粒子引力场</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace; color: #cbd5e1; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .hud { position: fixed; left: 16px; top: 16px; padding: 10px 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(8,12,24,.65); backdrop-filter: blur(8px); font-size: 12px; line-height: 1.7; pointer-events: none; }
+  .hud b { color: #22d3ee; font-weight: 600; }
+  .hud span { color: #64748b; }
+  .badge { position: fixed; right: 16px; bottom: 16px; font-size: 11px; color: #64748b; letter-spacing: .08em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><b>PARTICLE FIELD</b><br />移动鼠标 / 触摸屏幕吸引粒子<br /><span>点击画面切换配色</span></div>
+<div class="badge">local demo · iframe</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const palettes = [
+  ['#22d3ee', '#a855f7'],
+  ['#34d399', '#22d3ee'],
+  ['#f472b6', '#fb923c'],
+];
+let palette = 0;
+let W = 0, H = 0, dpr = 1;
+const mouse = { x: -9999, y: -9999, active: false };
+const COUNT = 130;
+const particles = Array.from({ length: COUNT }, () => ({
+  x: Math.random(), y: Math.random(),
+  vx: (Math.random() - 0.5) * 0.0016, vy: (Math.random() - 0.5) * 0.0016,
+  r: 1 + Math.random() * 2.2,
+}));
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+canvas.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top; mouse.active = true;
+});
+canvas.addEventListener('pointerleave', () => { mouse.active = false; mouse.x = mouse.y = -9999; });
+canvas.addEventListener('pointerdown', () => { palette = (palette + 1) % palettes.length; });
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(now - last, 40); last = now;
+  ctx.clearRect(0, 0, W, H);
+  const [c1, c2] = palettes[palette];
+
+  for (const p of particles) {
+    const px = p.x * W, py = p.y * H;
+    if (mouse.active) {
+      const dx = mouse.x - px, dy = mouse.y - py;
+      const d2 = dx * dx + dy * dy + 400;
+      const d = Math.sqrt(d2);
+      const force = 2600 / d2;
+      p.vx += (dx / d) * force * dt * 0.001;
+      p.vy += (dy / d) * force * dt * 0.001;
+    }
+    p.vx *= 0.985; p.vy *= 0.985;
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed < 0.0016) {
+      p.vx += (Math.random() - 0.5) * 0.0003;
+      p.vy += (Math.random() - 0.5) * 0.0003;
+    }
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0) p.x += 1; if (p.x > 1) p.x -= 1;
+    if (p.y < 0) p.y += 1; if (p.y > 1) p.y -= 1;
+  }
+
+  for (let i = 0; i < COUNT; i++) {
+    const a = particles[i];
+    const ax = a.x * W, ay = a.y * H;
+    for (let j = i + 1; j < COUNT; j++) {
+      const b = particles[j];
+      const bx = b.x * W, by = b.y * H;
+      const dx = ax - bx, dy = ay - by;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < 110 * 110) {
+        const alpha = (1 - Math.sqrt(d2) / 110) * 0.42;
+        ctx.strokeStyle = c1;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      }
+    }
+    const glow = ctx.createRadialGradient(ax, ay, 0, ax, ay, a.r * 4);
+    glow.addColorStop(0, i % 3 === 0 ? c2 : c1);
+    glow.addColorStop(1, 'transparent');
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(ax, ay, a.r * 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (mouse.active) {
+    const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 90);
+    g.addColorStop(0, c2 + '55'); g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 90, 0, Math.PI * 2); ctx.fill();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

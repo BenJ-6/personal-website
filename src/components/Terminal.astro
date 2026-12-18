@@ -1,0 +1,549 @@
+---
+import { site } from '../config/site';
+import {
+  demoTypeMeta,
+  getSortedDemos,
+  getSortedProjects,
+  platformMeta,
+} from '../lib/content';
+
+const projects = await getSortedProjects();
+const demos = await getSortedDemos();
+
+const terminalData = {
+  site: {
+    name: site.name,
+    handle: site.handle,
+    tagline: site.tagline,
+    email: site.email,
+    location: site.location,
+    socials: site.socials.map((s) => ({ label: s.label, href: s.href, handle: s.handle })),
+    about: site.about.paragraphs,
+    lookingFor: site.about.lookingFor,
+  },
+  projects: projects.map((project, i) => ({
+    id: project.id,
+    n: i + 1,
+    name: project.data.name,
+    tagline: project.data.tagline,
+    platform: platformMeta[project.data.platform].label,
+    tech: project.data.techStack,
+  })),
+  demos: demos.map((demo, i) => ({
+    id: demo.id,
+    n: i + 1,
+    name: demo.data.name,
+    description: demo.data.description,
+    type: demoTypeMeta[demo.data.type].label,
+  })),
+};
+
+const json = JSON.stringify(terminalData).replace(/</g, '\\u003c');
+---
+
+<script type="application/json" id="term-data" is:inline set:html={json}></script>
+
+<div class="terminal-root" id="terminal-root" aria-label="命令行终端主题">
+  <div class="term-topbar">
+    <div class="term-topbar-left">
+      <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="term-topbar-title" id="term-title">guest@{site.handle}: ~</span>
+    </div>
+    <div class="term-topbar-actions">
+      <button type="button" class="term-action" id="term-home-btn" title="返回首页">home</button>
+      <button type="button" class="term-action" data-theme-toggle aria-label="切换到暗色霓虹主题">
+        <span class="theme-toggle-label">霓虹主题</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="term-main">
+    <div class="term-window" role="region" aria-label="终端输出与命令输入">
+      <div class="term-log" id="term-log" aria-live="polite"></div>
+      <form class="term-prompt-row" id="term-form" autocomplete="off">
+        <label class="term-prompt-label" for="term-input" id="term-prompt-label">guest@{site.handle}:~$</label>
+        <input
+          class="term-input"
+          id="term-input"
+          name="command"
+          type="text"
+          inputmode="text"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="输入 help 查看命令"
+          aria-label="终端命令输入"
+        />
+      </form>
+    </div>
+  </div>
+
+  <div class="term-mobile-notice" id="term-mobile-notice" role="dialog" aria-modal="true" aria-labelledby="term-mobile-title">
+    <div class="term-mobile-card">
+      <p class="eyebrow">// MOBILE NOTICE</p>
+      <h2 class="mt-2 text-base font-semibold text-fg" id="term-mobile-title">建议桌面体验</h2>
+      <p class="mt-2 text-xs leading-relaxed text-muted">
+        检测到你正在使用移动端设备。命令行主题在小屏幕上输入与阅读体验有限，建议回到默认的暗色霓虹主题；也可以继续基础使用。
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" class="btn-primary px-3! py-1.5! text-xs!" id="term-mobile-neon">返回霓虹主题</button>
+        <button type="button" class="btn-ghost px-3! py-1.5! text-xs!" id="term-mobile-continue">仍要继续</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  type ProjectItem = {
+    id: string;
+    n: number;
+    name: string;
+    tagline: string;
+    platform: string;
+    tech: string[];
+  };
+  type DemoItem = {
+    id: string;
+    n: number;
+    name: string;
+    description: string;
+    type: string;
+  };
+  type SocialItem = { label: string; href: string; handle: string };
+  type TermData = {
+    site: {
+      name: string;
+      handle: string;
+      tagline: string;
+      email: string;
+      location: string;
+      socials: SocialItem[];
+      about: string[];
+      lookingFor: string;
+    };
+    projects: ProjectItem[];
+    demos: DemoItem[];
+  };
+  type Entry = { kind: 'cmd' | 'out'; html: string; cls: string };
+
+  const STORAGE_KEY = 'pf-term-log';
+  const DISMISS_KEY = 'pf-term-mobile-dismissed';
+
+  const dataEl = document.getElementById('term-data');
+  const logEl = document.getElementById('term-log');
+  const formEl = document.getElementById('term-form') as HTMLFormElement | null;
+  const inputEl = document.getElementById('term-input') as HTMLInputElement | null;
+
+  if (dataEl && logEl && formEl && inputEl) {
+    const data = JSON.parse(dataEl.textContent || '{}') as TermData;
+    const titleEl = document.getElementById('term-title');
+    const promptLabelEl = document.getElementById('term-prompt-label');
+    const noticeEl = document.getElementById('term-mobile-notice');
+    const windowEl = logEl.closest<HTMLElement>('.term-window');
+    const PROMPT = `guest@${data.site.handle}:~$`;
+
+    let entries: Entry[] = [];
+    const cmdHistory: string[] = [];
+    let historyIndex = 0;
+
+    const esc = (value: string) =>
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const saveLog = () => {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(-250)));
+      } catch {
+        /* storage 不可用时仅保留内存日志 */
+      }
+    };
+
+    const renderEntry = (entry: Entry) => {
+      const line = document.createElement('div');
+      line.className = `term-line ${entry.cls}`.trim();
+      line.innerHTML = entry.html;
+      logEl.appendChild(line);
+    };
+
+    const append = (entry: Entry, persist = true) => {
+      entries.push(entry);
+      if (entries.length > 250) entries.shift();
+      renderEntry(entry);
+      logEl.scrollTop = logEl.scrollHeight;
+      if (persist) saveLog();
+    };
+
+    const print = (html: string, cls = '') => append({ kind: 'out', html, cls });
+    const echo = (raw: string) =>
+      append({ kind: 'cmd', html: `<span class="p">${PROMPT}</span> ${esc(raw)}`, cls: 'cmd' });
+
+    const clearLog = () => {
+      entries = [];
+      logEl.innerHTML = '';
+      saveLog();
+    };
+
+    const go = (path: string) => {
+      saveLog();
+      window.location.href = path;
+    };
+
+    const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+    const displayPath = pathname === '/' ? '~' : `~${pathname}`;
+    if (titleEl) titleEl.textContent = `guest@${data.site.handle}: ${displayPath}`;
+    if (promptLabelEl) promptLabelEl.textContent = PROMPT;
+
+    /* ---------- 恢复跨页日志 ---------- */
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Entry[];
+        if (Array.isArray(parsed)) {
+          entries = parsed.filter((e) => e && typeof e.html === 'string');
+          entries.forEach(renderEntry);
+        }
+      }
+    } catch {
+      entries = [];
+    }
+
+    /* ---------- 命令实现 ---------- */
+    const runHelp = () => {
+      const rows: Array<[string, string]> = [
+        ['help', '列出全部命令'],
+        ['ls', '查看可浏览的内容分类'],
+        ['ls projects', '列出全部项目'],
+        ['ls demos', '列出全部 Demo'],
+        ['open <project>', '打开项目详情（序号 / slug / 名称）'],
+        ['demo <n>', '打开第 n 个 Demo 详情'],
+        ['open demo <n>', '同 demo <n>'],
+        ['cat about', '查看关于我'],
+        ['contact', '查看联系方式'],
+        ['theme [neon|terminal]', '切换主题'],
+        ['clear', '清屏'],
+        ['home', '返回首页'],
+      ];
+      print(
+        `<span class="banner">可用命令</span>\n` +
+          rows
+            .map(
+              ([cmd, desc]) =>
+                `  <span class="hl">${esc(cmd.padEnd(24, ' '))}</span>${esc(desc)}`,
+            )
+            .join('\n'),
+      );
+      print('提示：↑ / ↓ 可翻阅历史命令，Ctrl + L 清屏。', 'dim');
+    };
+
+    const runLs = (arg: string) => {
+      const target = arg.trim().toLowerCase().replace(/\/+$/, '');
+      if (!target) {
+        print(
+          `<span class="hl2">projects/</span>  ${data.projects.length} 个项目\n` +
+            `<span class="hl2">demos/</span>     ${data.demos.length} 个 Demo`,
+        );
+        print(`使用 <span class="hl">ls projects</span> 或 <span class="hl">ls demos</span> 查看列表。`, 'dim');
+        return;
+      }
+      if (target === 'projects') {
+        print(`<span class="hl2">projects/</span>`);
+        data.projects.forEach((p) => {
+          print(
+            `  <span class="hl">${String(p.n).padStart(2, '0')}</span>  <span class="hl2">${esc(p.id)}</span>  ${esc(p.name)} <span class="dim">· ${esc(p.platform)}</span>\n      ${esc(p.tagline)}`,
+          );
+        });
+        print(
+          `输入 <span class="hl">open &lt;序号|slug&gt;</span> 打开项目，例如 <span class="hl">open ${esc(data.projects[0]?.id ?? '')}</span>。`,
+          'dim',
+        );
+        return;
+      }
+      if (target === 'demos') {
+        print(`<span class="hl2">demos/</span>`);
+        data.demos.forEach((d) => {
+          print(
+            `  <span class="hl">${String(d.n).padStart(2, '0')}</span>  ${esc(d.name)} <span class="dim">[${esc(d.type)}]</span>\n      ${esc(d.description)}`,
+          );
+        });
+        print(
+          `输入 <span class="hl">demo &lt;n&gt;</span> 打开 Demo，例如 <span class="hl">demo 1</span>。`,
+          'dim',
+        );
+        return;
+      }
+      print(
+        `ls: 无法访问 “${esc(arg)}”：请使用 <span class="hl">ls</span>、<span class="hl">ls projects</span> 或 <span class="hl">ls demos</span>。`,
+        'err',
+      );
+    };
+
+    const openDemo = (query: string) => {
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        print(
+          `用法：<span class="hl">demo &lt;n&gt;</span> 或 <span class="hl">open demo &lt;n&gt;</span>，可先执行 <span class="hl">ls demos</span>。`,
+          'err',
+        );
+        return;
+      }
+      const asNumber = Number(q);
+      let demo: DemoItem | undefined;
+      if (Number.isInteger(asNumber)) {
+        if (asNumber < 1 || asNumber > data.demos.length) {
+          print(`Demo 序号超出范围：请输入 1 – ${data.demos.length} 之间的数字。`, 'err');
+          return;
+        }
+        demo = data.demos.find((d) => d.n === asNumber);
+      } else {
+        demo =
+          data.demos.find((d) => d.id.toLowerCase() === q) ??
+          data.demos.find((d) => d.name.toLowerCase().includes(q));
+      }
+      if (!demo) {
+        print(
+          `未找到 Demo “${esc(query)}”。输入 <span class="hl">ls demos</span> 查看可用 Demo。`,
+          'err',
+        );
+        return;
+      }
+      print(`正在打开 Demo <span class="hl">#${demo.n} ${esc(demo.name)}</span> ...`, 'ok');
+      go(`/demos/${demo.id}`);
+    };
+
+    const openProject = (query: string) => {
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        print(
+          `用法：<span class="hl">open &lt;项目序号|slug|名称&gt;</span>，可先执行 <span class="hl">ls projects</span>。`,
+          'err',
+        );
+        return;
+      }
+      if (q === 'projects' || q === 'projects/') return go('/projects');
+      if (q === 'demos' || q === 'demos/') return go('/demos');
+      if (q === 'about') return go('/about');
+      if (q === 'home') return go('/');
+      if (q === 'demo' || q.startsWith('demo ')) {
+        openDemo(q.replace(/^demo\s*/, ''));
+        return;
+      }
+      const asNumber = Number(q);
+      let project =
+        Number.isInteger(asNumber) && asNumber > 0
+          ? data.projects.find((p) => p.n === asNumber)
+          : undefined;
+      if (!project) project = data.projects.find((p) => p.id.toLowerCase() === q);
+      if (!project) project = data.projects.find((p) => p.name.toLowerCase().includes(q));
+      if (!project) {
+        print(
+          `未找到项目 “${esc(query)}”。输入 <span class="hl">ls projects</span> 查看可用项目。`,
+          'err',
+        );
+        return;
+      }
+      print(`正在打开项目 <span class="hl">${esc(project.name)}</span> ...`, 'ok');
+      go(`/projects/${project.id}`);
+    };
+
+    const runCat = (arg: string) => {
+      if (arg.trim().toLowerCase() !== 'about') {
+        print(`用法：<span class="hl">cat about</span>`, 'err');
+        return;
+      }
+      print(`<span class="banner"># ${esc(data.site.name)} — About</span>`);
+      data.site.about.forEach((paragraph) => print(esc(paragraph)));
+      print(esc(data.site.lookingFor), 'dim');
+    };
+
+    const runContact = () => {
+      print(`<span class="banner"># Contact</span>`);
+      print(
+        `email     <a href="mailto:${esc(data.site.email)}">${esc(data.site.email)}</a>`,
+      );
+      data.site.socials.forEach((social) => {
+        if (/^mailto:/i.test(social.href)) return;
+        const isHttp = /^https?:/i.test(social.href);
+        const link = isHttp
+          ? `<a href="${esc(social.href)}" target="_blank" rel="noopener noreferrer">${esc(social.href)}</a>`
+          : `<a href="${esc(social.href)}">${esc(social.handle)}</a>`;
+        print(`${esc(social.label.toLowerCase().padEnd(9, ' '))} ${link}`);
+      });
+      print(`location  ${esc(data.site.location)}`, 'dim');
+    };
+
+    const runTheme = (arg: string) => {
+      const target = arg.trim().toLowerCase();
+      const current = window.__pfTheme.get();
+      if (target && target !== 'neon' && target !== 'terminal') {
+        print(
+          `用法：<span class="hl">theme</span> 切换主题，或 <span class="hl">theme neon</span> / <span class="hl">theme terminal</span>。`,
+          'err',
+        );
+        return;
+      }
+      const next = target || (current === 'terminal' ? 'neon' : 'terminal');
+      const label = next === 'terminal' ? '命令行终端' : '暗色霓虹';
+      if (next === current) {
+        print(`当前已是「${label}」主题。输入 <span class="hl">theme</span> 可切换。`, 'dim');
+        return;
+      }
+      print(`正在切换主题 → <span class="hl">${label}</span>`, 'ok');
+      saveLog();
+      window.__pfTheme.set(next);
+    };
+
+    const run = (raw: string) => {
+      echo(raw);
+      const trimmed = raw.trim();
+      if (!trimmed) return;
+      if (cmdHistory[cmdHistory.length - 1] !== trimmed) cmdHistory.push(trimmed);
+      historyIndex = cmdHistory.length;
+
+      const parts = trimmed.split(/\s+/);
+      const cmd = parts[0].toLowerCase();
+      const arg = parts.slice(1).join(' ');
+
+      switch (cmd) {
+        case 'help':
+          runHelp();
+          break;
+        case 'ls':
+          runLs(arg);
+          break;
+        case 'open':
+          openProject(arg);
+          break;
+        case 'demo':
+          openDemo(arg);
+          break;
+        case 'cat':
+          runCat(arg);
+          break;
+        case 'contact':
+          runContact();
+          break;
+        case 'theme':
+          runTheme(arg);
+          break;
+        case 'clear':
+          clearLog();
+          break;
+        case 'home':
+          print('返回首页 ...', 'ok');
+          go('/');
+          break;
+        default:
+          print(
+            `未知命令：<span class="hl">${esc(cmd)}</span>。输入 <span class="hl">help</span> 查看可用命令。`,
+            'err',
+          );
+      }
+    };
+
+    /* ---------- 初始输出 ---------- */
+    if (entries.length === 0) {
+      if (pathname === '/') {
+        print(`<span class="banner">${esc(data.site.name.toUpperCase())}.SYS // TERMINAL THEME</span>`);
+        print(
+          `欢迎来到 ${esc(data.site.name)} 的作品终端。输入 <span class="hl">help</span> 查看可用命令，<span class="hl">ls</span> 浏览项目与 Demo。`,
+          'dim',
+        );
+      } else {
+        print(
+          `已打开页面 <span class="hl">${esc(pathname)}</span>。输入 <span class="hl">help</span> 查看命令，输入 <span class="hl">home</span> 返回首页。`,
+          'dim',
+        );
+      }
+    }
+    logEl.scrollTop = logEl.scrollHeight;
+
+    /* ---------- 输入与交互 ---------- */
+    formEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const raw = inputEl.value;
+      inputEl.value = '';
+      run(raw);
+    });
+
+    inputEl.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowUp') {
+        if (!cmdHistory.length) return;
+        event.preventDefault();
+        historyIndex = Math.max(0, historyIndex - 1);
+        inputEl.value = cmdHistory[historyIndex] ?? '';
+        requestAnimationFrame(() =>
+          inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length),
+        );
+      } else if (event.key === 'ArrowDown') {
+        if (!cmdHistory.length) return;
+        event.preventDefault();
+        historyIndex = Math.min(cmdHistory.length, historyIndex + 1);
+        inputEl.value = cmdHistory[historyIndex] ?? '';
+      } else if (event.key.toLowerCase() === 'l' && event.ctrlKey) {
+        event.preventDefault();
+        clearLog();
+      }
+    });
+
+    windowEl?.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('a, button, input, label')) return;
+      inputEl.focus();
+    });
+
+    document.getElementById('term-home-btn')?.addEventListener('click', () => {
+      saveLog();
+      window.location.href = '/';
+    });
+
+    /* ---------- 移动端提示 ---------- */
+    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+
+    const maybeShowNotice = () => {
+      if (!noticeEl) return;
+      if (window.__pfTheme.get() !== 'terminal' || !isMobile()) {
+        noticeEl.classList.remove('open');
+        return;
+      }
+      try {
+        if (sessionStorage.getItem(DISMISS_KEY) === '1') return;
+      } catch {
+        /* ignore */
+      }
+      noticeEl.classList.add('open');
+    };
+
+    document.getElementById('term-mobile-neon')?.addEventListener('click', () => {
+      noticeEl?.classList.remove('open');
+      window.__pfTheme.set('neon');
+    });
+
+    document.getElementById('term-mobile-continue')?.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem(DISMISS_KEY, '1');
+      } catch {
+        /* ignore */
+      }
+      noticeEl?.classList.remove('open');
+      inputEl.focus();
+    });
+
+    window.addEventListener('pf:themechange', (event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      maybeShowNotice();
+      if (detail === 'terminal' && !isMobile()) {
+        inputEl.focus({ preventScroll: true });
+      }
+    });
+
+    window.matchMedia('(max-width: 767px)').addEventListener('change', maybeShowNotice);
+
+    maybeShowNotice();
+    if (window.__pfTheme.get() === 'terminal' && !isMobile()) {
+      inputEl.focus({ preventScroll: true });
+    }
+  }
+</script>

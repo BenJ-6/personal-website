@@ -1,0 +1,113 @@
+---
+import { isExternalUrl, isVideoUrl, type Demo } from '../lib/content';
+
+interface Props {
+  demo: Demo;
+}
+
+const { demo } = Astro.props;
+const { name, description, cover, type, url, poster } = demo.data;
+const isVideo = isVideoUrl(url);
+const external = isExternalUrl(url);
+const host = external ? new URL(url).host : '';
+---
+
+{type === 'iframe' && (
+  <div class="neon-frame aspect-video w-full">
+    <iframe
+      src={url}
+      title={`${name} 在线演示`}
+      loading="lazy"
+      allow="clipboard-write; fullscreen"
+      class="h-full w-full border-0"
+    ></iframe>
+  </div>
+  <div class="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted">
+    <span>// iframe 内嵌运行 · 可直接交互</span>
+    <a href={url} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">在新窗口打开 ↗</a>
+  </div>
+)}
+
+{type === 'external' && (
+  <div class="glass-card flex flex-col items-start gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+    <img
+      src={cover}
+      alt={`${name} 预览`}
+      width="800"
+      height="500"
+      loading="lazy"
+      class="w-full rounded-xl border border-line sm:w-56"
+    />
+    <div class="min-w-0 flex-1">
+      <p class="eyebrow">// EXTERNAL DEMO</p>
+      <h2 class="mt-2 text-xl font-semibold">在外部站点体验</h2>
+      <p class="mt-2 text-sm leading-relaxed text-muted">{description}</p>
+      <p class="mt-3 truncate font-mono text-xs text-muted">
+        入口：<span class="text-accent">{url}</span>
+      </p>
+      <a href={url} target="_blank" rel="noopener noreferrer" class="btn-primary mt-5">
+        前往体验
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 17 17 7M8 7h9v9" />
+        </svg>
+      </a>
+      {host && <p class="mt-3 font-mono text-[11px] text-muted">将在新标签页打开 {host}</p>}
+    </div>
+  </div>
+)}
+
+{type === 'media' && (
+  <div class="neon-frame w-full bg-black/40">
+    {isVideo ? (
+      <video
+        src={url}
+        poster={poster}
+        controls
+        autoplay
+        muted
+        loop
+        playsinline
+        class="max-h-[70vh] w-full object-contain"
+      >
+        你的浏览器不支持视频播放。
+      </video>
+    ) : (
+      <img
+        src={url}
+        alt={`${name} 动图演示`}
+        loading="lazy"
+        class="max-h-[70vh] w-full object-contain"
+      />
+    )}
+  </div>
+  <div class="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted">
+    <span>// {isVideo ? '视频' : 'GIF'} 展示 · {url.split('/').pop()}</span>
+    <a href={url} target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">打开原文件 ↗</a>
+  </div>
+)}
+
+{type === 'github' && (
+  <div class="glass-card flex flex-col gap-5 p-6 sm:p-8">
+    <div class="flex items-start gap-4">
+      <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-strong">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+        </svg>
+      </span>
+      <div class="min-w-0">
+        <p class="eyebrow">// GITHUB REPOSITORY</p>
+        <h2 class="mt-1 text-lg font-semibold break-all">{url.replace(/^https?:\/\/(www\.)?github\.com\//, '')}</h2>
+        <p class="mt-2 text-sm leading-relaxed text-muted">{description}</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a href={url} target="_blank" rel="noopener noreferrer" class="btn-primary">
+        查看仓库
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 17 17 7M8 7h9v9" />
+        </svg>
+      </a>
+      <span class="btn-ghost pointer-events-none font-mono! text-xs!">{url.replace(/^https?:\/\//, '')}</span>
+    </div>
+  </div>
+)}

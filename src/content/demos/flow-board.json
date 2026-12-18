@@ -1,0 +1,9 @@
+{
+  "name": "Flow Board 轻量流程画板",
+  "description": "在浏览器里拖拽节点、快速梳理流程的极简画板，支持导出 PNG。",
+  "cover": "/images/demos/flow-board.svg",
+  "type": "external",
+  "url": "https://example.com/demos/flow-board",
+  "tags": ["Web", "协作"],
+  "order": 6
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Particle Field 粒子引力场",
+  "description": "移动鼠标吸引粒子并实时绘制连线，点击可切换霓虹配色。",
+  "cover": "/images/demos/particle-field.svg",
+  "type": "iframe",
+  "url": "/embeds/particle-field/index.html",
+  "tags": ["Canvas", "交互"],
+  "order": 1
+}

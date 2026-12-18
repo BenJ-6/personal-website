@@ -1,0 +1,9 @@
+{
+  "name": "Color Lab 渐变调色板",
+  "description": "一键生成协调的霓虹渐变色卡，点击任意色卡即可复制色值。",
+  "cover": "/images/demos/color-lab.svg",
+  "type": "iframe",
+  "url": "/embeds/color-lab/index.html",
+  "tags": ["CSS", "设计"],
+  "order": 2
+}
